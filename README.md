@@ -1,3 +1,7 @@
+## LifeLedger 3.5 — Financial alert review
+
+Optional on-device Android transaction suggestions for individually enabled financial apps; estimates, manual reconciliation, reviewed entries and file imports, not bank-account connections. See [3.5 release notes](publishing/RELEASE-3.5.md).
+
 # LifeLedger Android v2.3.0 — release candidate source
 
 An offline-first Android organizer, built with an embedded original HTML/CSS/JS interface and native Android Java for daily deadline notifications and the system backup document picker. No third-party runtime libraries, bank connections, ads, payments, user accounts or developer-operated servers.

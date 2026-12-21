@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         Intent i=km.createConfirmDeviceCredentialIntent("Unlock LifeLedger","Verify your Android screen lock");
         if(i==null){finishAuth(false);return;}startActivityForResult(i,21);
     }
-    @Override protected void onResume(){super.onResume();if(lockEnabled()&&(!unlocked||pausedAt>0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000)&&!authInFlight)authenticate(false);}
+    @Override protected void onResume(){super.onResume();if(lockEnabled()&&(!unlocked||pausedAt>0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000)&&!authInFlight)authenticate(false);if(pageLoaded&&web!=null)web.evaluateJavascript("if(window.refreshLifeLedgerFinance)window.refreshLifeLedgerFinance()",null);}
     @Override protected void onPause(){super.onPause();pausedAt=android.os.SystemClock.elapsedRealtime();}
     private void deliverAction(){
         if(!pageLoaded||(lockEnabled()&&(!unlocked||authInFlight||(pausedAt!=0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000))))return;
@@ -126,6 +126,15 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     private boolean validServicePackage(String p){return p!=null&&p.length()<=200&&p.matches("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z0-9_]+)+")&&!p.equals(getPackageName());}
     private final class Bridge {
+        @JavascriptInterface public String moneyAlertState(){return MoneyListener.state(MainActivity.this);}
+        @JavascriptInterface public void setMoneyAlertSource(String pkg,boolean enabled){MoneyListener.setSource(MainActivity.this,pkg,enabled);}
+        @JavascriptInterface public void dismissMoneyAlert(String id){if(id!=null&&id.length()<=80)MoneyListener.queue(MainActivity.this,id);}
+        @JavascriptInterface public void clearMoneyAlerts(){MoneyListener.disableAndClear(MainActivity.this);}
+        @JavascriptInterface public void openMoneyAlertSettings(){runOnUiThread(()->{
+            try{startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+            catch(Exception e){Toast.makeText(MainActivity.this,"Open Android Settings → Special app access → Notification access.",Toast.LENGTH_LONG).show();}
+        });}
+
         @JavascriptInterface public void listInstalledServices(){runOnUiThread(new Runnable(){public void run(){
             final JSONArray result=new JSONArray();
             try {
@@ -168,7 +177,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean appLockEnabled(){return lockEnabled();}
         @JavascriptInterface public void setAppLock(boolean value){runOnUiThread(new Runnable(){public void run(){if(value){authenticate(true);}else{getSharedPreferences("privacy",MODE_PRIVATE).edit().putBoolean("lock",false).apply();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);web.evaluateJavascript("render()",null);}}});}
         @JavascriptInterface public void syncReminderPrefs(int hour,int days){getSharedPreferences("reminders",MODE_PRIVATE).edit().putInt("hour",Math.max(0,Math.min(23,hour))).putInt("days",Math.max(0,Math.min(30,days))).apply();}
-        @JavascriptInterface public void exportFile(String name,String mime,String content){runOnUiThread(new Runnable(){public void run(){if(content.length()>5000000||!name.matches("[A-Za-z0-9_.-]+")||!mime.matches("text/(calendar|plain|csv)"))return;pendingExport=content;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,11);}});}
+        @JavascriptInterface public void exportFile(String name,String mime,String content){runOnUiThread(new Runnable(){public void run(){if(content.length()>5000000||!name.matches("[A-Za-z0-9_.-]+")||!mime.matches("text/(calendar|plain|csv)|application/json"))return;pendingExport=content;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,11);}});}
+        @JavascriptInterface public void importFinanceFile(boolean csv){runOnUiThread(()->{
+            try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(csv?"text/*":"application/*");startActivityForResult(i,csv?41:42);}
+            catch(Exception e){Toast.makeText(MainActivity.this,"No file picker available",Toast.LENGTH_LONG).show();}
+        });}
         @JavascriptInterface public void pickReceipt(){runOnUiThread(new Runnable(){public void run(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,14);}catch(Exception ignored){}}});}
 
         @JavascriptInterface public void syncReminders(String json) {
@@ -230,6 +243,7 @@ public class MainActivity extends Activity {
                 ByteArrayOutputStream jpg=new ByteArrayOutputStream();bm.compress(android.graphics.Bitmap.CompressFormat.JPEG,req==14?65:78,jpg);bm.recycle();
                 String url="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpg.toByteArray(),android.util.Base64.NO_WRAP);web.evaluateJavascript((req==14?"window.receiveLifeLedgerReceipt(":"window.receiveLifeLedgerBackground(")+JSONObject.quote(url)+")",null);
             }
+            if(req==41||req==42){ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>2000000)throw new IOException("File too large");bytes.write(buf,0,n);}}String raw=new String(bytes.toByteArray(),StandardCharsets.UTF_8);web.evaluateJavascript("if(window.receiveLifeLedgerFinanceFile)window.receiveLifeLedgerFinanceFile("+JSONObject.quote(raw)+","+(req==41)+")",null);}
             if(req==12){ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5000000)throw new IOException("Backup too large");bytes.write(buf,0,n);}}String json=new String(bytes.toByteArray(),StandardCharsets.UTF_8);web.evaluateJavascript("window.restoreLifeLedgerBackup("+JSONObject.quote(json)+")",null);}
         }catch(Exception e){Toast.makeText(this,"Could not access file",Toast.LENGTH_LONG).show();pendingExport=null;}
     }
