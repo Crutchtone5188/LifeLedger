@@ -1,0 +1,7 @@
+.gradle/
+build/
+**/build/
+local.properties
+*.jks
+*.keystore
+LifeLedger-v3.4-source-and-publishing.zip
