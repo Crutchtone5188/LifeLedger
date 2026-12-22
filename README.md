@@ -1,3 +1,7 @@
+## LifeLedger 4.0 — Command Center
+
+New unified dashboard, tasks, Money, inbox, household assignment, progress, document scanning, optional on-device voice capture, and encrypted complete backups. See [4.0 release notes](publishing/RELEASE-4.0.md). The release APK is built without debugging and signed locally for private testing.
+
 ## LifeLedger 3.5 — Financial alert review
 
 Optional on-device Android transaction suggestions for individually enabled financial apps; estimates, manual reconciliation, reviewed entries and file imports, not bank-account connections. See [3.5 release notes](publishing/RELEASE-3.5.md).
@@ -62,7 +66,7 @@ Open Settings > Themes, sounds & effects, or use Customize rewards & appearance 
 
 ### Test signing continuity
 The previous v2.1 signing key was lost when temporary build storage was cleaned up. Version 2.2 uses a new **development-only** key. Export a backup in your installed app, uninstall the old build, install v2.2, and restore the backup.
-A separate private test-only keystore is saved as LifeLedger-development-test-only.jks. Keep it private and retain it to sign future test upgrades. This is NOT for Play Store production publishing. For local development only, alias testing and password testing123; never use this password or certificate for production. Future test builds should use this exact key and increment the version code. A production publisher must generate and securely manage its own upload/signing key.
+A separate private test-only keystore is saved as LifeLedger-development-test-only.jks. Keep it private and retain it to sign future test upgrades. This is NOT for Play Store production publishing. For local development only; retain the key password privately. Never use this certificate for production. Future test builds should use this exact key and increment the version code. A production publisher must generate and securely manage its own upload/signing key.
 
 ## Version 2.3.0 — Personalization & quality of life
 - Personal display name and selectable profile emblem, with more emblems unlocked by level.

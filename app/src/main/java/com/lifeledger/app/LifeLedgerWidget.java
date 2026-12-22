@@ -34,7 +34,7 @@ public class LifeLedgerWidget extends AppWidgetProvider {
             JSONArray events=g.optJSONArray("events");
             if(events!=null)for(int i=0;i<events.length();i++)if(now.toString().equals(events.optString(i)))daily++;
             JSONArray a=new JSONArray(c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getString("items","[]"));
-            for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);LocalDate d;try{d=LocalDate.parse(r.getString("date"));}catch(Exception e){continue;}if(!d.isAfter(now.plusDays(1)))due++;if(next==null||d.isBefore(next)){next=d;nextKind=r.optString("kind","Reminder");}}
+            for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);LocalDate d;try{d=LocalDate.parse(r.getString("date"));}catch(Exception e){continue;}String snooze=r.optString("snooze","");if(!snooze.isEmpty()){try{if(LocalDate.parse(snooze).isAfter(now))continue;}catch(Exception ignored){}}if(!d.isAfter(now.plusDays(1)))due++;if(next==null||d.isBefore(next)){next=d;nextKind=r.optString("kind","Reminder");}}
         }catch(Exception ignored){}
         int background=R.drawable.widget_bg,accent=0xffb6e6c6,sub=0xffcce4d5;
         switch(theme){
@@ -60,6 +60,9 @@ public class LifeLedgerWidget extends AppWidgetProvider {
         Intent open=new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent p=PendingIntent.getActivity(c,200,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.widget_root,p);
+        PendingIntent tasks=PendingIntent.getActivity(c,201,new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ll4-route","records"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent progress=PendingIntent.getActivity(c,202,new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ll4-route","missions"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        v.setOnClickPendingIntent(R.id.widget_deadlines,tasks);v.setOnClickPendingIntent(R.id.widget_next,tasks);v.setOnClickPendingIntent(R.id.widget_daily,progress);v.setOnClickPendingIntent(R.id.widget_level,progress);
         m.updateAppWidget(id,v);
     }
 }

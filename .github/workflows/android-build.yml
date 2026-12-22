@@ -1,6 +1,29 @@
 name: Android build
 on: [workflow_dispatch, push]
 jobs:
+  browser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Install browser test dependency
+        run: npm install --no-save --ignore-scripts playwright
+      - name: Run browser and finance regression checks
+        shell: bash
+        run: |
+          node tests/finance35-unit.cjs
+          if command -v google-chrome >/dev/null 2>&1; then
+            export CHROMIUM_PATH=$(command -v google-chrome)
+          else
+            npx playwright install --with-deps chromium
+          fi
+          node tests/command4-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: LifeLedger-4-ui
+          path: lifeledger-4-home.png
   build:
     runs-on: ubuntu-latest
     steps:

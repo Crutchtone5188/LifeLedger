@@ -4,10 +4,10 @@
 'use strict';
 const KEY='lifeledger-finance-v1',dlg=document.getElementById('finance-dialog');
 const empty=()=>({accounts:[],transactions:[],bills:[],reviewed:[]});
-let data=empty(),reviewId='',loadError=false;
+let data=empty(),reviewId='',loadError=false,financeTab='accounts';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cent=n=>Math.round(Number(n)*100);
-const money=n=>Number(n||0).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const money=n=>document.documentElement?.dataset?.private==='true'?'••••':Number(n||0).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2);
 const date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const today=()=>date(new Date()),month=()=>today().slice(0,7);
@@ -57,17 +57,23 @@ function render(){
  const spent=-data.transactions.filter(t=>t.date.startsWith(month())&&kind(t)==='Expense'&&t.amount<0).reduce((n,t)=>n+cent(t.amount),0)/100;
  const earned=data.transactions.filter(t=>t.date.startsWith(month())&&kind(t)==='Income'&&t.amount>0).reduce((n,t)=>n+cent(t.amount),0)/100;
  const s=alertState();
- dlg.innerHTML=`<div class="dialog-head"><h2>Financial Center</h2><button class="icon" data-f="close" aria-label="Close">×</button></div>
+ dlg.innerHTML=`<div class="dialog-head"><h2>Money details</h2><button class="icon" data-f="close" aria-label="Close">×</button></div>
  ${loadError?'<p role="alert">Existing financial data could not be loaded. It has not been changed. Restore a valid backup or delete financial data explicitly.</p>':''}<p class="muted">Estimated balances from your last reconciliation and recorded transactions. No live bank synchronization or payment initiation.</p>
+ <div class="ll4-tabs ll4-fin-tabs">${[['accounts','Accounts'],['transactions','Activity'],['alerts','Alerts'],['bills','Bills'],['data','Data']].map(([k,n])=>`<button type="button" data-f="tab" data-id="${k}" ${financeTab===k?'aria-current="page"':''}>${n}</button>`).join('')}</div>
+ <section ${financeTab==='accounts'?'':'hidden'}>
  <div class="finance-grid"><div class="finance-tile"><small>Estimated cash</small><strong>${money(cash)}</strong></div><div class="finance-tile"><small>After remaining monthly bills</small><strong>${money(cash-pending)}</strong></div><div class="finance-tile"><small>Net recorded balance</small><strong>${money(net)}</strong></div><div class="finance-tile"><small>Monthly expenses</small><strong>${money(spent)}</strong></div><div class="finance-tile"><small>Monthly income</small><strong>${money(earned)}</strong></div><div class="finance-tile"><small>Remaining monthly bills</small><strong>${money(pending)}</strong></div></div>
  <h3>Accounts</h3><div class="finance-actions"><button data-f="add-account">Add account</button><button data-f="reconcile">Reconcile balance</button><button data-f="transfer">Record transfer</button></div>
  ${data.accounts.map(a=>`<div class="finance-entry"><span>${esc(a.name)} <small>${esc(a.type)}</small></span><strong>${money(balance(a))}</strong></div>`).join('')||'<p class="muted">Add checking, savings, cash, credit or debt accounts. Enter money owed as a negative balance.</p>'}
+ </section><section ${financeTab==='alerts'?'':'hidden'}>
  ${renderAlerts(s)}
+ </section><section ${financeTab==='transactions'?'':'hidden'}>
  <h3>Transactions</h3><div class="finance-actions"><button data-f="add-transaction">Add transaction</button><button data-f="import-csv">Import CSV</button><button data-f="export-csv">Export CSV</button></div>
  ${data.transactions.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,50).map(t=>`<div class="finance-entry"><span>${esc(t.name)} <small>${esc(t.date)} · ${esc(getAccount(t.account)?.name||'Account')} · ${esc(kind(t))}</small></span><strong>${money(t.amount)}</strong>${t.amount<0&&kind(t)==='Expense'?'<button data-f="match" data-id="'+esc(t.id)+'">Match bill</button>':''}<button data-f="remove-transaction" data-id="${esc(t.id)}" aria-label="Delete transaction">×</button></div>`).join('')||'<p class="muted">No transactions recorded.</p>'}
+ </section><section ${financeTab==='bills'?'':'hidden'}>
  <h3>Recurring payments and subscriptions</h3><button data-f="add-bill">Add recurring payment</button>
  ${data.bills.map(b=>`<div class="finance-entry"><span>${esc(b.name)} <small>Day ${b.day} monthly · ${!b.active?'Paused':paid(b)?'Recorded this month':'Not recorded this month'}</small></span><strong>${money(b.amount)}</strong><button data-f="toggle-bill" data-id="${esc(b.id)}">${b.active?'Pause':'Resume'}</button><button data-f="remove-bill" data-id="${esc(b.id)}" aria-label="Delete recurring bill">×</button></div>`).join('')||'<p class="muted">Track monthly bills and match them to recorded transactions. LifeLedger does not pay your bills.</p>'}
- <h3>Data and privacy</h3><div class="finance-actions"><button data-f="export-json">Export financial backup</button><button data-f="import-json">Restore financial backup</button><button class="danger" data-f="clear">Delete financial data</button></div><p class="muted">Records stay on this device. Exports are readable, unencrypted files. The Financial Center has a separate backup; enable the existing app privacy lock in Settings if desired.</p><input type="file" id="finance-file" accept=".csv,.json,text/csv,application/json" hidden>`;
+ </section><section ${financeTab==='data'?'':'hidden'}>
+ <h3>Data and privacy</h3><div class="finance-actions"><button data-f="export-json">Export financial backup</button><button data-f="import-json">Restore financial backup</button><button class="danger" data-f="clear">Delete financial data</button></div><p class="muted">Records stay on this device. Exports are readable, unencrypted files. The Complete encrypted backups are available in Settings. Separate older-format financial exports are also supported.</p><input type="file" id="finance-file" accept=".csv,.json,text/csv,application/json" hidden></section>`;
 }
 function addEntries(a,kind,amt,name,d,dest,bill,alertId){
  if(!a||!validDate(d)||!txt(name,120)||!value(amt)||amt<=0||!['Expense','Income','Refund','Transfer','Adjustment'].includes(kind))return alert('Check account, type, name, date and amount.'),false;
@@ -87,12 +93,12 @@ function addEntries(a,kind,amt,name,d,dest,bill,alertId){
 function manual(kindOverride){let a=chooseAccount();if(!a)return;let name=ask('Merchant or description');if(!name)return;let amt=amount('Transaction amount');if(amt===null)return;let type=kindOverride||({E:'Expense',I:'Income',R:'Refund',T:'Transfer'}[(ask('E = expense, I = income, R = refund, T = transfer','E')||'').toUpperCase()]);if(!type)return;let dest=type==='Transfer'?chooseAccount(a.id,'Destination account'):null;let d=ask('Date (YYYY-MM-DD)',today());if(d)addEntries(a,type,amt,name.slice(0,120),d,dest,'','')}
 function match(t){
  if(!t||t.amount>=0||kind(t)!=='Expense')return;
- const bills=data.bills.filter(b=>b.active),items=typeof records!=='undefined'?records.filter(r=>!r.done&&['Bill','Subscription'].includes(r.kind)):[];
+ const bills=data.bills.filter(b=>b.active),items=typeof records!=='undefined'&&!t.objectiveId?records.filter(r=>!r.done&&['Bill','Subscription'].includes(r.kind)):[];
  const candidates=[...bills.map(b=>({bill:b,name:b.name+' (monthly tracker)'})),...items.map(r=>({record:r,name:r.name+' (objective)'}))];
  if(!candidates.length)return alert('No recurring payments or open bill objectives. Add one first.');
  const selected=candidates[Number(ask('Match '+money(-t.amount)+' to:\n'+candidates.map((x,i)=>(i+1)+'. '+x.name).join('\n')))-1];if(!selected)return;
  if(selected.bill){if(confirm('Mark '+selected.bill.name+' as recorded for '+t.date.slice(0,7)+' using this transaction?'))change(v=>{v.transactions.find(x=>x.id===t.id).billId=selected.bill.id});}
- if(selected.record&&typeof toggle==='function'&&confirm('Mark the existing objective "'+selected.record.name+'" complete? This only records completion; it does not make a payment.')){dlg.close();toggle(selected.record.id);}
+ if(selected.record&&typeof toggle==='function'&&confirm('Mark the existing objective "'+selected.record.name+'" complete? This only records completion; it does not make a payment.')){dlg.close();toggle(selected.record.id);if(records.find(r=>r.id===selected.record.id)?.done)change(v=>{v.transactions.find(x=>x.id===t.id).objectiveId=selected.record.id})}
 }
 function download(name,content,type){if(window.LifeLedgerNative?.exportFile){window.LifeLedgerNative.exportFile(name,type,content);return}const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 function parseCSV(str){let rows=[],row=[],cell='',quoted=false;for(let i=0;i<str.length;i++){const c=str[i];if(c==='"'){if(quoted&&str[i+1]==='"'){cell+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&str[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}else cell+=c}if(quoted)throw Error('Unclosed CSV quote');row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows}
@@ -118,6 +124,7 @@ dlg.addEventListener('submit',e=>{
 dlg.addEventListener('click',e=>{
  const b=e.target.closest('[data-f]');if(!b)return;const f=b.dataset.f,id=b.dataset.id,n=window.LifeLedgerNative;
  if(f==='close'){reviewId='';dlg.close();return}
+ if(f==='tab'){if(['accounts','transactions','alerts','bills','data'].includes(id)){financeTab=id;reviewId='';render()}return}
  if(f==='permission'&&confirm('Android notification access is broad. LifeLedger processes only financial apps you separately enable, and keeps no raw notification text. Continue to Android settings?'))n?.openMoneyAlertSettings?.();
  if(f==='source'){const x=alertState().sources.find(x=>x.pkg===id);if(x){if(!x.enabled&&!alertState().granted)return alert('Enable Android notification access first.');n?.setMoneyAlertSource?.(id,!x.enabled)}}
  if(f==='stop-alerts'&&confirm('Disable all financial alert sources and delete pending suggestions? You can also revoke Android notification access in settings.')){n?.clearMoneyAlerts?.();reviewId=''}
@@ -139,10 +146,12 @@ dlg.addEventListener('click',e=>{
  if(f==='import-csv'||f==='import-json'){let csv=f==='import-csv';if(n?.importFinanceFile){n.importFinanceFile(csv);return}const input=dlg.querySelector('#finance-file');input.accept=csv?'.csv,text/csv':'.json,application/json';input.onchange=async()=>{let file=input.files[0];if(file&&file.size<=2e6)receive(await file.text(),csv);else if(file)alert('File over 2 MB')};input.click();return}
  if(dlg.open)render();
 });
-function open(){reviewId='';document.getElementById('settings-dialog')?.close();render();if(!dlg.open)dlg.showModal()}
+function open(tab='accounts'){financeTab=['accounts','transactions','alerts','bills','data'].includes(tab)?tab:'accounts';reviewId='';document.getElementById('settings-dialog')?.close();render();if(!dlg.open)dlg.showModal()}
 document.getElementById('open-finances')?.addEventListener('click',open);
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-finance]'))open()});
 window.receiveLifeLedgerFinanceFile=(raw,csv)=>{open();receive(raw,csv)};
 window.refreshLifeLedgerFinance=()=>{if(dlg.open&&!reviewId)render()};
-window.LifeLedgerFinances={open,clear,exportData(){return JSON.parse(JSON.stringify(data))}};
+dlg.addEventListener('close',()=>{if(typeof page!=='undefined'&&page==='money'&&window.LL4){window.LL4.render()}});
+window.LifeLedgerFinances={open,clear,validateData:validate,matchObjective(tid,rid){let t=data.transactions.find(x=>x.id===tid),r=typeof records!=='undefined'?records.find(x=>x.id===rid&&!x.done&&['Bill','Subscription'].includes(x.kind)):null;if(!t||!r||t.amount>=0||t.objectiveId||kind(t)!=='Expense')return false;if(!confirm('Record '+r.name+' as paid using '+t.name+'? Verify this is the actual payment. LifeLedger will not move money.'))return false;toggle(rid);if(records.find(x=>x.id===rid)?.done)return change(v=>{v.transactions.find(x=>x.id===tid).objectiveId=rid});return false},reloadData(){let raw=localStorage.getItem(KEY);data=raw?validate(JSON.parse(raw)):empty();loadError=false;if(dlg.open)render()},exportData(){return JSON.parse(JSON.stringify(data))}};
+
 })();

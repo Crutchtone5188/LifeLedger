@@ -23,9 +23,12 @@ public class MainActivity extends Activity {
     private String pendingExport;
     private boolean authInFlight=false, unlocked=false, enabling=false, pageLoaded=false;
     private long pausedAt=0;
-    private String notificationId, sharedTitle, sharedBody;
+    private String notificationId, sharedTitle, sharedBody, routeId;
+    private android.speech.SpeechRecognizer voice4;
+    private boolean scanning4=false;
     private void acceptIncoming(Intent i){
         notificationId=i.getStringExtra("objective");
+        routeId=i.getStringExtra("ll4-route");
         if(Intent.ACTION_SEND.equals(i.getAction())&&"text/plain".equals(i.getType())){
             CharSequence t=i.getCharSequenceExtra(Intent.EXTRA_TEXT);String subject=i.getStringExtra(Intent.EXTRA_SUBJECT);
             if(t!=null){String v=t.toString();sharedBody=v.substring(0,Math.min(1000,v.length()));sharedTitle=subject==null?"":subject.substring(0,Math.min(100,subject.length()));}
@@ -85,9 +88,10 @@ public class MainActivity extends Activity {
         if(i==null){finishAuth(false);return;}startActivityForResult(i,21);
     }
     @Override protected void onResume(){super.onResume();if(lockEnabled()&&(!unlocked||pausedAt>0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000)&&!authInFlight)authenticate(false);if(pageLoaded&&web!=null)web.evaluateJavascript("if(window.refreshLifeLedgerFinance)window.refreshLifeLedgerFinance()",null);}
-    @Override protected void onPause(){super.onPause();pausedAt=android.os.SystemClock.elapsedRealtime();}
+    @Override protected void onPause(){super.onPause();stopVoice4();pausedAt=android.os.SystemClock.elapsedRealtime();}
     private void deliverAction(){
         if(!pageLoaded||(lockEnabled()&&(!unlocked||authInFlight||(pausedAt!=0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000))))return;
+        if(routeId!=null){String route=routeId;routeId=null;if(route.matches("home|records|calendar|money|missions|inbox"))web.evaluateJavascript("if(window.openLifeLedgerRoute4)window.openLifeLedgerRoute4("+JSONObject.quote(route)+")",null);}
         if(notificationId!=null){String id=notificationId;notificationId=null;web.evaluateJavascript("if(window.completeFromNotification)window.completeFromNotification("+JSONObject.quote(id)+")",null);}
         if(sharedBody!=null){String title=sharedTitle,body=sharedBody;sharedTitle=null;sharedBody=null;web.evaluateJavascript("if(window.receiveLifeLedgerSharedText)window.receiveLifeLedgerSharedText("+JSONObject.quote(title)+","+JSONObject.quote(body)+")",null);}
     }
@@ -125,7 +129,48 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     private boolean validServicePackage(String p){return p!=null&&p.length()<=200&&p.matches("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z0-9_]+)+")&&!p.equals(getPackageName());}
+    private void voiceResult4(String text,String error){
+        if(web!=null)web.evaluateJavascript("if(window.receiveLifeLedgerVoice4)window.receiveLifeLedgerVoice4("+JSONObject.quote(text)+","+JSONObject.quote(error)+")",null);
+    }
+    private void stopVoice4(){if(voice4!=null){try{voice4.cancel();voice4.destroy();}catch(Exception ignored){}voice4=null;}}
+    private void startVoice4(){
+        if(Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){voiceResult4("","On-device speech recognition is unavailable. Type or use your keyboard's dictation if preferred.");return;}
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},61);return;}
+        stopVoice4();
+        try{
+            voice4=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            final android.speech.SpeechRecognizer recognition=voice4;
+            voice4.setRecognitionListener(new android.speech.RecognitionListener(){
+                public void onReadyForSpeech(Bundle p){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){} public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){} public void onPartialResults(Bundle b){} public void onEvent(int i,Bundle b){}
+                public void onError(int code){if(voice4!=recognition)return;stopVoice4();voiceResult4("","Offline speech could not be recognized. Check that your device has an offline language model.");}
+                public void onResults(Bundle b){if(voice4!=recognition)return;java.util.ArrayList<String> a=b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);String v=a==null||a.isEmpty()?"":a.get(0);stopVoice4();voiceResult4(v.substring(0,Math.min(3000,v.length())),v.isEmpty()?"No speech captured.":"");}
+            });
+            Intent request=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            request.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            request.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+            request.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1);
+            voice4.startListening(request);
+        }catch(Exception e){stopVoice4();voiceResult4("","On-device speech is unavailable.");}
+    }
+    private File scanFile4(){File dir=new File(getCacheDir(),"scan");dir.mkdirs();return new File(dir,"capture.jpg");}
+    private void scanResult4(String text,String photo,String error){runOnUiThread(()->{
+        scanning4=false;try{scanFile4().delete();}catch(Exception ignored){}
+        if(web!=null)web.evaluateJavascript("if(window.receiveLifeLedgerScan4)window.receiveLifeLedgerScan4("+JSONObject.quote(text)+","+JSONObject.quote(photo)+","+JSONObject.quote(error)+")",null);
+    });}
+    private void requestScan4(boolean camera){
+        if(scanning4)return;
+        try{
+            if(camera){File f=scanFile4();if(f.exists())f.delete();android.net.Uri u=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".scanner",f);Intent i=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u);i.setClipData(android.content.ClipData.newRawUri("scan",u));i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,52);}
+            else {Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(i,51);}
+            scanning4=true;
+        }catch(Exception e){scanning4=false;scanResult4("","","No compatible camera or image picker.");}
+    }
     private final class Bridge {
+        @JavascriptInterface public String backupCrypto4(String raw,String password,boolean decrypt){return BackupCrypto.process(raw,password,decrypt);}
+        @JavascriptInterface public void voiceCapture4(){runOnUiThread(()->startVoice4());}
+        @JavascriptInterface public void cancelVoice4(){runOnUiThread(()->stopVoice4());}
+        @JavascriptInterface public void scanDocument4(boolean camera){runOnUiThread(()->requestScan4(camera));}
+
         @JavascriptInterface public String moneyAlertState(){return MoneyListener.state(MainActivity.this);}
         @JavascriptInterface public void setMoneyAlertSource(String pkg,boolean enabled){MoneyListener.setSource(MainActivity.this,pkg,enabled);}
         @JavascriptInterface public void dismissMoneyAlert(String id){if(id!=null&&id.length()<=80)MoneyListener.queue(MainActivity.this,id);}
@@ -230,7 +275,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void importBackup(){runOnUiThread(new Runnable(){ public void run(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,12);}}); }
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
-        super.onActivityResult(req,result,data); if(req==21){finishAuth(result==RESULT_OK);return;} if(result!=RESULT_OK||data==null||data.getData()==null){pendingExport=null;return;}
+        super.onActivityResult(req,result,data);
+        if(req==51||req==52){
+            if(result!=RESULT_OK){scanning4=false;try{scanFile4().delete();}catch(Exception ignored){}return;}
+            try{android.net.Uri uri=req==52?androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".scanner",scanFile4()):(data==null?null:data.getData());
+                if(uri==null)throw new IOException();DocumentScan.run(this,uri,(text,photo,error)->scanResult4(text,photo,error));}
+            catch(Exception e){scanResult4("","","Could not read selected image.");}return;
+        }
+        if(req==21){finishAuth(result==RESULT_OK);return;} if(result!=RESULT_OK||data==null||data.getData()==null){pendingExport=null;return;}
         try{
             if(req==11&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));}pendingExport=null;Toast.makeText(this,"File saved",Toast.LENGTH_SHORT).show();}
             if(req==13||req==14){String mime=getContentResolver().getType(data.getData());
@@ -247,5 +299,5 @@ public class MainActivity extends Activity {
             if(req==12){ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5000000)throw new IOException("Backup too large");bytes.write(buf,0,n);}}String json=new String(bytes.toByteArray(),StandardCharsets.UTF_8);web.evaluateJavascript("window.restoreLifeLedgerBackup("+JSONObject.quote(json)+")",null);}
         }catch(Exception e){Toast.makeText(this,"Could not access file",Toast.LENGTH_LONG).show();pendingExport=null;}
     }
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){super.onRequestPermissionsResult(req,permissions,results);if(req==7&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)ReminderReceiver.schedule(this);if(req==31){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)queryCalendar();else calendarFailure("Calendar permission was declined. You can still create and export deadlines.");}}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){super.onRequestPermissionsResult(req,permissions,results);if(req==61){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startVoice4();else voiceResult4("","Microphone permission was not granted.");return;}if(req==7&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)ReminderReceiver.schedule(this);if(req==31){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)queryCalendar();else calendarFailure("Calendar permission was declined. You can still create and export deadlines.");}}
 }

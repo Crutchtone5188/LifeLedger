@@ -33,7 +33,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
         try {
             LocalDate today=LocalDate.now(); JSONArray a=new JSONArray(c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getString("items","[]"));
-            String first=null;int count=0;for(int j=0;j<a.length();j++){JSONObject item=a.getJSONObject(j);LocalDate date=LocalDate.parse(item.getString("date"));if(!date.isAfter(today.plusDays(c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getInt("days",3)))){count++;if(first==null)first=item.optString("id",null);}}
+            String first=null;int count=0;for(int j=0;j<a.length();j++){JSONObject item=a.getJSONObject(j);LocalDate date=LocalDate.parse(item.getString("date"));String snooze=item.optString("snooze","");if(!snooze.isEmpty()&&LocalDate.parse(snooze).isAfter(today))continue;int lead=Math.max(0,Math.min(30,item.optInt("lead",c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getInt("days",3))));if(!date.isAfter(today.plusDays(lead))){count++;if(first==null)first=item.optString("id",null);}}
             if(count==0)return;
             channel(c);PendingIntent open=PendingIntent.getActivity(c,102,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             PendingIntent snooze=PendingIntent.getBroadcast(c,103,new Intent(c,ReminderReceiver.class).setAction("com.lifeledger.app.SNOOZE"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
