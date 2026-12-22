@@ -27,10 +27,11 @@ public class LifeLedgerWidget extends AppWidgetProvider {
     static void update(Context c,AppWidgetManager m,int id){
         boolean compact=m.getAppWidgetInfo(id)!=null&&m.getAppWidgetInfo(id).provider.getClassName().endsWith("CompactWidget");
         RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.lifeledger_widget);
-        int xp=0, daily=0, due=0; String theme="system",style="full";int target=3;
+        int xp=0, daily=0, due=0, assets=0, documents=0, projects=0; String theme="system",style="full";int target=3;
         LocalDate now=LocalDate.now(),next=null;String nextKind="";
         try{
             JSONObject g=new JSONObject(c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getString("widget","{}"));xp=Math.max(0,g.optInt("xp",0));theme=g.optString("theme","system");style=g.optString("style","full");target=Math.max(1,Math.min(10,g.optInt("target",3)));
+            JSONObject systems=g.optJSONObject("systems");if(systems!=null){assets=Math.max(0,systems.optInt("assets",0));documents=Math.max(0,systems.optInt("documents",0));projects=Math.max(0,systems.optInt("projects",0));}
             JSONArray events=g.optJSONArray("events");
             if(events!=null)for(int i=0;i<events.length();i++)if(now.toString().equals(events.optString(i)))daily++;
             JSONArray a=new JSONArray(c.getSharedPreferences("reminders",Context.MODE_PRIVATE).getString("items","[]"));
@@ -54,13 +55,15 @@ public class LifeLedgerWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.widget_xp,(100-xp%100)+" XP to next level");
         v.setTextViewText(R.id.widget_deadlines,due==0?"No deadlines due soon":due+" deadline"+(due==1?"":"s")+" due soon / overdue");
         v.setTextViewText(R.id.widget_next,next==null?"Tap to open LifeLedger":"Next: "+nextKind+" · "+(next.isBefore(now)?"Overdue":next.equals(now)?"Today":next.equals(now.plusDays(1))?"Tomorrow":next.format(DateTimeFormatter.ofPattern("MMM d",Locale.US))));
-        boolean showProgress=compact||!"deadlines".equals(style),showDeadlines=!compact&&!"progress".equals(style);
+        boolean command=!compact&&"command".equals(style);
+        if(command){v.setTextViewText(R.id.widget_deadlines,assets+" asset services · "+documents+" expirations");v.setTextViewText(R.id.widget_next,projects+" projects due within 30 days");}
+        boolean showProgress=compact||(!"deadlines".equals(style)&&!command),showDeadlines=!compact&&!"progress".equals(style);
         for(int viewId:new int[]{R.id.widget_level,R.id.widget_daily,R.id.widget_progress,R.id.widget_xp})v.setViewVisibility(viewId,showProgress?android.view.View.VISIBLE:android.view.View.GONE);
         for(int viewId:new int[]{R.id.widget_deadlines,R.id.widget_next})v.setViewVisibility(viewId,showDeadlines?android.view.View.VISIBLE:android.view.View.GONE);
         Intent open=new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent p=PendingIntent.getActivity(c,200,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.widget_root,p);
-        PendingIntent tasks=PendingIntent.getActivity(c,201,new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ll4-route","records"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent tasks=PendingIntent.getActivity(c,201,new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ll4-route",command?"systems6":"records"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         PendingIntent progress=PendingIntent.getActivity(c,202,new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ll4-route","missions"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.widget_deadlines,tasks);v.setOnClickPendingIntent(R.id.widget_next,tasks);v.setOnClickPendingIntent(R.id.widget_daily,progress);v.setOnClickPendingIntent(R.id.widget_level,progress);
         m.updateAppWidget(id,v);

@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),e=require('../app/src/main/assets/engine6.js');
+const d='2026-12-22',rule={id:'rule-1',name:'Review',trigger:'daily',target:'',enabled:true,created:d,last:'',lead:3,actions:[{type:'task',title:'Review priorities',days:0},{type:'inbox',title:'Plan tomorrow',days:1}]};
+assert.deepEqual(e.clean(undefined),e.blank());assert.equal(e.clean({rules:[rule]}).rules[0].name,'Review');
+const ctx={today:d,payday:'',history:[],records:[{id:'task',date:'2026-12-25',done:false}],goals:[{id:'goal',saved:5,target:5,cycle:d}]};
+let r=e.event(rule,ctx);assert.equal(r.key,d);assert.equal(r.actions[0].id,'ll6-rule-1-2026-12-22-0');assert.equal(r.actions[1].due,'2026-12-23');
+assert.equal(e.event({...rule,last:d},ctx),null);assert.equal(e.event({...rule,last:'2026-12-23'},ctx),null);assert.equal(e.event({...rule,enabled:false},ctx),null);
+assert.equal(e.event({...rule,trigger:'weekly'},ctx).key,'2026-12-21');
+assert.equal(e.event({...rule,trigger:'manual'},ctx),null);assert.equal(e.event({...rule,trigger:'manual'},ctx,true).key,d);
+assert.equal(e.event({...rule,trigger:'payday'},ctx),null);assert.equal(e.event({...rule,trigger:'payday'},{...ctx,payday:d}).key,d);
+assert.equal(e.event({...rule,trigger:'completed',target:'task'},ctx),null);assert.equal(e.event({...rule,trigger:'completed',target:'task'},{...ctx,history:[{id:'task',date:d}]}).key,d);
+assert.equal(e.event({...rule,trigger:'deadline',target:'task'},ctx).key,'2026-12-25');
+assert.equal(e.event({...rule,trigger:'goal',target:'goal'},ctx).key,d);
+assert.throws(()=>e.clean({rules:[{...rule,actions:[{type:'payment',title:'send',days:0}]}]}));assert.throws(()=>e.clean({rules:[rule,rule]}));
+let c={metric:'credits',start:d,end:'2026-12-29'};assert.equal(e.measure(c,[{date:d},{date:'2026-12-21'},{date:'2026-12-30'}],[],[],d),1);
+assert.equal(e.measure({...c,metric:'focus'},[],[{date:d,minutes:20}],[],d),20);
+assert.equal(e.progress(ctx.records,ctx.goals,[],d)[1].done,1);
+assert.throws(()=>e.clean({projects:[{id:'p',name:'P',due:'',budget:0,spent:0,note:'',phases:[{name:'a',due:'',task:'',done:false},{name:'b',due:'',task:'',done:true}]}]}));
+console.log('PASS LifeFlow deterministic scheduling and all trigger types, duplicate prevention, invalid actions, challenge progress, phase prerequisites and migration');

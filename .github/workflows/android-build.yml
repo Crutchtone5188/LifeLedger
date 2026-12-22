@@ -14,17 +14,21 @@ jobs:
         run: |
           node tests/finance35-unit.cjs
           node tests/engine5-unit.cjs
+          node tests/engine6-unit.cjs
           if command -v google-chrome >/dev/null 2>&1; then
             export CHROMIUM_PATH=$(command -v google-chrome)
           else
             npx playwright install --with-deps chromium
           fi
           node tests/command4-test.cjs
+          node tests/command6-test.cjs
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: LifeLedger-4-ui
-          path: lifeledger-4-home.png
+          name: LifeLedger-6-ui
+          path: |
+            lifeledger-4-home.png
+            lifeledger-6-home.png
   build:
     runs-on: ubuntu-latest
     steps:

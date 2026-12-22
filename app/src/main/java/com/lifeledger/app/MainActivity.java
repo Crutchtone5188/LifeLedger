@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){super.onPause();stopVoice4();pausedAt=android.os.SystemClock.elapsedRealtime();}
     private void deliverAction(){
         if(!pageLoaded||(lockEnabled()&&(!unlocked||authInFlight||(pausedAt!=0&&android.os.SystemClock.elapsedRealtime()-pausedAt>lockDelay()))))return;
-        if(routeId!=null){String route=routeId;routeId=null;if(route.matches("home|records|calendar|money|missions|inbox"))web.evaluateJavascript("if(window.openLifeLedgerRoute4)window.openLifeLedgerRoute4("+JSONObject.quote(route)+")",null);}
+        if(routeId!=null){String route=routeId;routeId=null;if(route.matches("home|records|calendar|money|missions|inbox|systems6"))web.evaluateJavascript("if(window.openLifeLedgerRoute4)window.openLifeLedgerRoute4("+JSONObject.quote(route)+")",null);}
         if(notificationId!=null){String id=notificationId;notificationId=null;web.evaluateJavascript("if(window.completeFromNotification)window.completeFromNotification("+JSONObject.quote(id)+")",null);}
         if(sharedBody!=null){String title=sharedTitle,body=sharedBody;sharedTitle=null;sharedBody=null;web.evaluateJavascript("if(window.receiveLifeLedgerSharedText)window.receiveLifeLedgerSharedText("+JSONObject.quote(title)+","+JSONObject.quote(body)+")",null);}
     }
