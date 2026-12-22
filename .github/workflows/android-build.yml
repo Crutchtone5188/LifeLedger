@@ -13,6 +13,7 @@ jobs:
         shell: bash
         run: |
           node tests/finance35-unit.cjs
+          node tests/engine5-unit.cjs
           if command -v google-chrome >/dev/null 2>&1; then
             export CHROMIUM_PATH=$(command -v google-chrome)
           else

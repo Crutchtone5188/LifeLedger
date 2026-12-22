@@ -25,7 +25,7 @@ function validate(v){
  return {accounts:v.accounts.map(a=>({...a,opening:cent(a.opening)/100})),transactions:v.transactions.map(t=>({...t,amount:cent(t.amount)/100})),bills:v.bills.map(b=>({...b,amount:cent(b.amount)/100})),reviewed};
 }
 try{const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw))}catch(e){loadError=true;console.error('Financial data could not be loaded');}
-function persist(next){try{localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError=false;return true}catch(e){alert('Could not save financial records. Free storage or export a backup.');return false}}
+function persist(next){try{localStorage.setItem(KEY,JSON.stringify(next));data=next;loadError=false;window.LL5SnapshotSchedule?.();return true}catch(e){alert('Could not save financial records. Free storage or export a backup.');return false}}
 function change(fn){if(loadError)return alert('Existing financial data could not be loaded. Restore a valid backup or explicitly delete the damaged records first.'),false;const next=JSON.parse(JSON.stringify(data));fn(next);return persist(next)}
 const getAccount=id=>data.accounts.find(a=>a.id===id);
 const balance=a=>(cent(a.opening)+data.transactions.reduce((n,t)=>n+(t.account===a.id?cent(t.amount):0),0))/100;

@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
         }}).start();
     }
 
+    private long lockDelay(){return getSharedPreferences("privacy",MODE_PRIVATE).getInt("delay",30)*1000L;}
     private boolean lockEnabled(){return getSharedPreferences("privacy",MODE_PRIVATE).getBoolean("lock",false);}
     private void finishAuth(boolean ok){
         authInFlight=false;
@@ -87,10 +88,10 @@ public class MainActivity extends Activity {
         Intent i=km.createConfirmDeviceCredentialIntent("Unlock LifeLedger","Verify your Android screen lock");
         if(i==null){finishAuth(false);return;}startActivityForResult(i,21);
     }
-    @Override protected void onResume(){super.onResume();if(lockEnabled()&&(!unlocked||pausedAt>0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000)&&!authInFlight)authenticate(false);if(pageLoaded&&web!=null)web.evaluateJavascript("if(window.refreshLifeLedgerFinance)window.refreshLifeLedgerFinance()",null);}
+    @Override protected void onResume(){super.onResume();if(lockEnabled()&&(!unlocked||pausedAt>0&&android.os.SystemClock.elapsedRealtime()-pausedAt>lockDelay())&&!authInFlight)authenticate(false);if(pageLoaded&&web!=null)web.evaluateJavascript("if(window.refreshLifeLedgerFinance)window.refreshLifeLedgerFinance()",null);}
     @Override protected void onPause(){super.onPause();stopVoice4();pausedAt=android.os.SystemClock.elapsedRealtime();}
     private void deliverAction(){
-        if(!pageLoaded||(lockEnabled()&&(!unlocked||authInFlight||(pausedAt!=0&&android.os.SystemClock.elapsedRealtime()-pausedAt>30000))))return;
+        if(!pageLoaded||(lockEnabled()&&(!unlocked||authInFlight||(pausedAt!=0&&android.os.SystemClock.elapsedRealtime()-pausedAt>lockDelay()))))return;
         if(routeId!=null){String route=routeId;routeId=null;if(route.matches("home|records|calendar|money|missions|inbox"))web.evaluateJavascript("if(window.openLifeLedgerRoute4)window.openLifeLedgerRoute4("+JSONObject.quote(route)+")",null);}
         if(notificationId!=null){String id=notificationId;notificationId=null;web.evaluateJavascript("if(window.completeFromNotification)window.completeFromNotification("+JSONObject.quote(id)+")",null);}
         if(sharedBody!=null){String title=sharedTitle,body=sharedBody;sharedTitle=null;sharedBody=null;web.evaluateJavascript("if(window.receiveLifeLedgerSharedText)window.receiveLifeLedgerSharedText("+JSONObject.quote(title)+","+JSONObject.quote(body)+")",null);}
@@ -118,6 +119,11 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){if(url.startsWith(HOME)){pageLoaded=true;deliverAction();}}
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+                pageLoaded=false;long stamp=System.currentTimeMillis();android.content.SharedPreferences p=getSharedPreferences("recovery",MODE_PRIVATE);long prev=p.getLong("crash",0);p.edit().putLong("crash",stamp).putInt("count",p.getInt("count",0)+1).apply();
+                android.view.ViewGroup parent=(android.view.ViewGroup)view.getParent();if(parent!=null)parent.removeView(view);view.destroy();web=null;
+                if(stamp-prev<10000){Toast.makeText(MainActivity.this,"Reopen LifeLedger to recover",Toast.LENGTH_LONG).show();finish();}else recreate();return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 String url=request.getUrl().toString();
                 return !(url.equals(HOME)||url.startsWith(HOME+"#")||url.equals("file:///android_asset/privacy.html"));
@@ -127,7 +133,7 @@ public class MainActivity extends Activity {
         acceptIncoming(getIntent());if(lockEnabled()){web.setVisibility(View.INVISIBLE);getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}web.loadUrl(HOME);
         ReminderReceiver.channel(this);
     }
-    @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(web==null){super.onBackPressed();return;}web.evaluateJavascript("Boolean(window.LL4?.closeTopDialog?.())",result->{if(!"true".equals(result)){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}});}
     private boolean validServicePackage(String p){return p!=null&&p.length()<=200&&p.matches("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z0-9_]+)+")&&!p.equals(getPackageName());}
     private void voiceResult4(String text,String error){
         if(web!=null)web.evaluateJavascript("if(window.receiveLifeLedgerVoice4)window.receiveLifeLedgerVoice4("+JSONObject.quote(text)+","+JSONObject.quote(error)+")",null);
@@ -166,6 +172,15 @@ public class MainActivity extends Activity {
         }catch(Exception e){scanning4=false;scanResult4("","","No compatible camera or image picker.");}
     }
     private final class Bridge {
+        @JavascriptInterface public boolean saveSnapshot5(String json,boolean manual){return SnapshotStore.save(MainActivity.this,json,manual);}
+        @JavascriptInterface public String listSnapshots5(){return SnapshotStore.list(MainActivity.this);}
+        @JavascriptInterface public String readSnapshot5(String name){return SnapshotStore.read(MainActivity.this,name);}
+        @JavascriptInterface public boolean clearSnapshots5(){return SnapshotStore.clear(MainActivity.this);}
+        @JavascriptInterface public int rendererCrashes5(){return getSharedPreferences("recovery",MODE_PRIVATE).getInt("count",0);}
+        @JavascriptInterface public int getLockDelay5(){return getSharedPreferences("privacy",MODE_PRIVATE).getInt("delay",30);}
+        @JavascriptInterface public void setLockDelay5(int seconds){if(seconds==0||seconds==30||seconds==120)getSharedPreferences("privacy",MODE_PRIVATE).edit().putInt("delay",seconds).apply();}
+        @JavascriptInterface public void openConnect5(){runOnUiThread(()->{try{android.net.Uri uri=android.net.Uri.parse("https://lifeledger-connect-goals.goodnova16384.chatgpt.site/");new androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(MainActivity.this,uri);}catch(Exception e){openExternalService("","https://lifeledger-connect-goals.goodnova16384.chatgpt.site/");}});}
+
         @JavascriptInterface public String backupCrypto4(String raw,String password,boolean decrypt){return BackupCrypto.process(raw,password,decrypt);}
         @JavascriptInterface public void voiceCapture4(){runOnUiThread(()->startVoice4());}
         @JavascriptInterface public void cancelVoice4(){runOnUiThread(()->stopVoice4());}
@@ -282,7 +297,7 @@ public class MainActivity extends Activity {
                 if(uri==null)throw new IOException();DocumentScan.run(this,uri,(text,photo,error)->scanResult4(text,photo,error));}
             catch(Exception e){scanResult4("","","Could not read selected image.");}return;
         }
-        if(req==21){finishAuth(result==RESULT_OK);return;} if(result!=RESULT_OK||data==null||data.getData()==null){pendingExport=null;return;}
+        if(req==21){finishAuth(result==RESULT_OK);return;} if(result!=RESULT_OK||data==null||data.getData()==null){pendingExport=null;if(req==14&&web!=null)web.evaluateJavascript("window.cancelLifeLedgerPhoto5?.()",null);return;}
         try{
             if(req==11&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));}pendingExport=null;Toast.makeText(this,"File saved",Toast.LENGTH_SHORT).show();}
             if(req==13||req==14){String mime=getContentResolver().getType(data.getData());
@@ -297,7 +312,7 @@ public class MainActivity extends Activity {
             }
             if(req==41||req==42){ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>2000000)throw new IOException("File too large");bytes.write(buf,0,n);}}String raw=new String(bytes.toByteArray(),StandardCharsets.UTF_8);web.evaluateJavascript("if(window.receiveLifeLedgerFinanceFile)window.receiveLifeLedgerFinanceFile("+JSONObject.quote(raw)+","+(req==41)+")",null);}
             if(req==12){ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getContentResolver().openInputStream(data.getData())){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5000000)throw new IOException("Backup too large");bytes.write(buf,0,n);}}String json=new String(bytes.toByteArray(),StandardCharsets.UTF_8);web.evaluateJavascript("window.restoreLifeLedgerBackup("+JSONObject.quote(json)+")",null);}
-        }catch(Exception e){Toast.makeText(this,"Could not access file",Toast.LENGTH_LONG).show();pendingExport=null;}
+        }catch(Exception e){Toast.makeText(this,"Could not access file",Toast.LENGTH_LONG).show();pendingExport=null;if(req==14&&web!=null)web.evaluateJavascript("window.cancelLifeLedgerPhoto5?.()",null);}
     }
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){super.onRequestPermissionsResult(req,permissions,results);if(req==61){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startVoice4();else voiceResult4("","Microphone permission was not granted.");return;}if(req==7&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)ReminderReceiver.schedule(this);if(req==31){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)queryCalendar();else calendarFailure("Calendar permission was declined. You can still create and export deadlines.");}}
 }
