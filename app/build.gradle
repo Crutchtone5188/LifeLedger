@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.lifeledger.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.lifeledger.app'; minSdk 26; targetSdk 36; versionCode 11; versionName '3.5.0' }
-    buildTypes { release { minifyEnabled false } }
+    defaultConfig { applicationId 'com.lifeledger.app'; minSdk 26; targetSdk 36; versionCode 12; versionName '3.5.1' }
+    buildTypes { release { debuggable false; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

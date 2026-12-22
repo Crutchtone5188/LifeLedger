@@ -19,10 +19,22 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.13'}
-      - run: gradle --no-daemon assembleDebug bundleRelease
+      - run: gradle --no-daemon assembleRelease bundleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: LifeLedger-builds
+          name: LifeLedger-release-builds
           path: |
-            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+      # This open-source Android SDK signer is delivered separately so the APK can be
+      # signed locally without exposing any signing key to GitHub.
+      - name: Prepare local signing utility
+        shell: bash
+        run: |
+          mkdir -p signing-tool
+          cp "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/36.0.0/lib/apksigner.jar" signing-tool/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-apksigner-tool
+          path: signing-tool/apksigner.jar
+          retention-days: 1
