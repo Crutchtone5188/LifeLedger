@@ -82,3 +82,6 @@ body.wallpaper{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(
 @keyframes ll4-ambient{0%{transform:scale(1);opacity:.08}100%{transform:scale(1.25);opacity:.2}}
 @media(prefers-reduced-motion:reduce){:root[data-ambient=true] body::after{animation:none}}
 @media(max-width:360px){#main{padding-left:12px;padding-right:12px}.ll4-hero{padding:16px}.ll4-ring{width:75px;height:75px}.ll4-quickrow{gap:5px}.ll4-card{padding:12px 10px}.ll4-task-name strong{font-size:13px}.ll4-tabs button{padding:8px 9px}.ll4-title h1{font-size:27px}.ll4-task-side{max-width:28%}}
+
+/* Compact goal shortcuts and counter metadata */
+.ll4-goal-range{margin-top:4px;color:var(--sub);line-height:1.4}.ll4-goal-shortcuts{display:flex;margin:9px 0 13px;gap:8px}.ll4-goal-shortcuts>button{flex:1;min-width:0}.ll4-goal .ll4-actions{flex-wrap:wrap}
