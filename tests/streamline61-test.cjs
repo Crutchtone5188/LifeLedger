@@ -18,6 +18,6 @@ const base=path.resolve(__dirname,'../app/src/main/assets'),server=http.createSe
  await click('#nav [data-4-route=records]');await click('[data-4=new-task]');await p.fill('#name','A new task');await click('#item-form [type=submit]');
  await click('#nav [data-4-route=home]');assert.ok((await p.locator('.ll61-tasklist').innerText()).includes('A new task'));await click('.ll61-task [data-check]');assert.equal(await p.locator('.ll61-task').count(),0);
  for(let width of [320,390,768]){await p.setViewportSize({width,height:844});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Home overflow '+width);await click('#nav [data-4-route=more]');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'More overflow '+width);await click('#nav [data-4-route=home]')}
- await p.setViewportSize({width:390,height:844});await p.screenshot({path:'lifeledger-61-home.png',fullPage:true});await click('#nav [data-4-route=more]');await p.screenshot({path:'lifeledger-61-more.png',fullPage:true});
+ await p.setViewportSize({width:390,height:844});await p.waitForTimeout(8000);await p.screenshot({path:'lifeledger-61-home.png',fullPage:true});await click('#nav [data-4-route=more]');await p.screenshot({path:'lifeledger-61-more.png',fullPage:true});
  assert.deepEqual(errors,[]);console.log('PASS 6.1 migration, compact/detailed layout, tool search, navigation, quick add, completion and mobile widths');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
