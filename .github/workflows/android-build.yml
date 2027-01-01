@@ -22,6 +22,7 @@ jobs:
           fi
           node tests/command4-test.cjs
           node tests/command6-test.cjs
+          node tests/streamline61-test.cjs
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -29,6 +30,8 @@ jobs:
           path: |
             lifeledger-4-home.png
             lifeledger-6-home.png
+            lifeledger-61-home.png
+            lifeledger-61-more.png
   build:
     runs-on: ubuntu-latest
     steps:
